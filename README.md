@@ -55,9 +55,9 @@ On the noise model, the advantage holds. On the real device it **shrinks but sta
 | ours: $R_y$ + CNOT chain | 0.810 | 0.800 | 0.770 | 0.373 |
 | product: $R_y$ only (no entanglement) | 0.825 | 0.825 | 0.830 | 0.192 |
 | ZZ map (Havlicek et al.) | 0.725 | 0.565 | 0.595 | 0.021 |
-| designed by us: $R_y$ + $R_{ZZ}(x_ix_j)$ | 0.830 | 0.840 | 0.800 | 0.201 |
+| designed by us: $R_y(a_i)$ + $R_{ZZ}(a_i a_j)$, $a_i=\alpha x_i$ | 0.830 | 0.840 | 0.800 | 0.201 |
 
-The ZZ map is the worst because its kernel *concentrates*: two different images have almost zero overlap, so the kernel matrix is close to the identity and nothing generalises. The unentangled map is as good as the entangled ones on this task.
+The ZZ map is the worst, and its kernel *concentrates*: two different images have almost zero overlap, so the kernel matrix is close to the identity, where nothing generalises. The unentangled map is as good as our map and the designed map on this task (within the seed spread) and far better than the ZZ map; the maps also differ in which feature interactions they encode, so this does not isolate entanglement alone.
 
 *Layers* ($n=6$, real labels, our map): projected kernel 0.755 / 0.800 / 0.675 / 0.710 at $L$ = 1 / 2 / 4 / 6, while the mean fidelity between two images falls 0.592 / 0.373 / 0.190 / 0.127. More layers give more expressivity, but here it shows up as concentration, not accuracy.
 
@@ -71,9 +71,9 @@ The ZZ map is the worst because its kernel *concentrates*: two different images 
 | bit flip | +0.105 ✓ / +0.050 | +0.060 / +0.040 | −0.045 / +0.020 |
 | phase flip | +0.105 ✓ / +0.050 | +0.110 ✓ / +0.045 | +0.075 / +0.100 ✓ |
 
-Bit flips remove the advantage, depolarising noise much less (its uniform shrink is largely cancelled by the median rule for $\gamma$), phase flips hardly matter. Our pair-projected kernel is not more accurate than the projected kernel, but it is the most stable under noise.
+Bit flips remove the advantage; depolarising noise hurts much less (it shrinks each qubit's Bloch vector equally in all directions, which the median rule for $\gamma$ can partly absorb; the shrink differs between end and inner qubits of the chain, so this is not an exact cancellation); phase flips reduce it least, although at $p=0.1$ the projected gap no longer passes the rule. Our pair-projected kernel is not more accurate than the projected kernel, but it is less sensitive to noise than the projected kernel (the fidelity kernel's accuracy varies least).
 
-*Does $g$ predict the gap?* Across all 1,380 distinct week-4 runs, the correlation of $g$ with $\Delta A$ is between +0.11 and +0.26 for every kernel (notebook 14). On the real labels, only one of all week-4 settings meets the improvement rule, by less than one test image (designed map, fidelity kernel, $n=2$: $+0.015 \pm 0.012$).
+*Does $g$ predict the gap?* Across all 1,380 distinct week-4 configurations (circuit, seed, label set; each gives one result per kernel), the correlation of $g$ with $\Delta A$ is between +0.11 and +0.26 for every kernel (notebook 14). On the real labels, only one of all week-4 settings meets the improvement rule, by less than one test image (designed map, fidelity kernel, $n=2$: $+0.015 \pm 0.012$).
 
 ---
 
@@ -152,7 +152,7 @@ Open the notebooks from the `notebooks/` folder and run them **in order** with *
 
 | module | owner | contents | used by |
 |---|---|---|---|
-| `common.py` | Farrukh | data download and splits, leakage-free preprocessing (PCA + scaling fitted on training images only), encoding circuit, inner CV folds, precomputed-kernel SVM evaluation, file naming | every notebook |
+| `common.py` | Farrukh | data download and splits, preprocessing fitted on the training images only (PCA + scaling; the test images never enter it; it is fitted once per training set and shared by the inner CV folds, a disclosed limitation), encoding circuit, inner CV folds, precomputed-kernel SVM evaluation, file naming | every notebook |
 | `fidelity.py` | Farrukh | fidelity kernel: compute-uncompute circuit, sampled and exact versions, 1-layer closed form | 02 |
 | `hardware.py` | Farrukh | IBM hardware: circuit building (3 per image + 2 readout-calibration circuits), transpilation to physical qubits 0..n−1, dry run, submission, counts → features, readout errors, readout mitigation | 07, 09, 10, 11 |
 | `projected.py` | Shams | projected kernel: Pauli features (exact, sampled), 1-RDMs and checks, kernel, median-$\gamma$ rule, 28-setting tuning | 03, 05, 06, 07, 09, 10, 11, and `engineered`, `noise`, `hardware` |
@@ -166,7 +166,7 @@ Open the notebooks from the `notebooks/` folder and run them **in order** with *
 
 ## Method in brief
 
-**Data.** Fashion-MNIST class 0 (T-shirt/top, label −1) vs. class 6 (Shirt, +1). Seeds 0, 100, 200, 300, 400; each seed draws 40 training and 20 test images per class. The indices are saved in `results/splits/`.
+**Data.** Fashion-MNIST class 0 (T-shirt/top, label −1) vs. class 6 (Shirt, +1). Seeds 0, 100, 200, 300, 400; each seed draws 40 training and 20 test images per class from the pooled official training and test files, so our test images are a custom hold-out, not the canonical Fashion-MNIST test partition. The indices are saved in `results/splits/`.
 
 **Preprocessing.** PCA to $n$ features ($n$ = number of qubits), scaled to $[-1, 1]$, multiplied by $\alpha$. Both PCA and scaling are fitted on the training images only.
 
@@ -174,7 +174,7 @@ Open the notebooks from the `notebooks/` folder and run them **in order** with *
 
 **Fidelity kernel.** $k(x,x') = |\langle\psi(x')|\psi(x)\rangle|^2$, the probability of the all-zero outcome of $U(x')^\dagger U(x)$. It needs one circuit per pair of images: 6,360 per seed and setting.
 
-**Projected kernel.** For each qubit $k$, measure $\langle X_k\rangle, \langle Y_k\rangle, \langle Z_k\rangle$ (3 circuits per image: $Z$; $X$ via $H$; $Y$ via $S^\dagger H$). This gives the one-qubit reduced density matrices $\rho_k(x)$ and the kernel $k(x,x') = \exp\big(-\gamma\sum_k\|\rho_k(x)-\rho_k(x')\|_F^2\big)$, with $\gamma = s\,/$ median squared distance of the training features.
+**Projected kernel.** For each qubit $k$, measure $\langle X_k\rangle, \langle Y_k\rangle, \langle Z_k\rangle$ (3 circuits per image: $Z$; $X$ via $H$; $Y$ via $S^\dagger H$). This gives the one-qubit reduced density matrices $\rho_k(x)$ and the kernel $k(x,x') = \exp\big(-\gamma\sum_k\|\rho_k(x)-\rho_k(x')\|_F^2\big)$, with $\gamma = s/m$, where $m$ is the median squared 1-RDM distance between two training images.
 
 **Equal tuning budget.** Every model is tuned by 5-fold inner CV on the training images only and then scored once on the test images. The budgets:
 
@@ -187,7 +187,7 @@ $C^\ast$ is the classical SVM with the best inner-CV score. $Q^\ast$ is the quan
 
 **Geometric difference.** We use $g_{\text{gen}}$ and $g_{\text{tra}}$ from Huang et al. (Eqs. F19-F20), on trace-normalised kernels, at a fixed $\lambda = 0.1$. Huang's own λ rule is feasible in only 15 of 60 projected and 27 of 60 fidelity cases, because our classical kernel matrices are nearly low-rank (notebook 04).
 
-**Engineered labels.** We follow Huang et al.'s construction: $y = \sqrt{K^Q}\,v$, where $v$ is the top eigenvector of the $g_{\text{gen}}$ matrix, then a median split. The generator kernels are fixed before any accuracy is computed: the ideal projected kernel ($\alpha = 1$, $s = 2$) and the sum of all 9 classical kernels in the grids. We use $\lambda \in \{0.1, 0.01, 0.001\}$.
+**Engineered labels.** We follow Huang et al.'s construction: $y = \sqrt{K^Q} v$, where $v$ is the top eigenvector of the $g_{\text{gen}}$ matrix, then a median split. The generator kernels are fixed before any accuracy is computed: the ideal projected kernel ($\alpha = 1$, $s = 2$) and the sum of all 9 classical kernels in the grids. We use $\lambda \in \{0.1, 0.01, 0.001\}$.
 
 **Noise model.** `FakeKingston` (IBM's calibration snapshot of `ibm_kingston`) via `AerSimulator.from_backend`. Circuits are transpiled to the device (optimisation level 1, `seed_transpiler=0`, physical qubits 0..n−1) and run with 2048 shots.
 
@@ -198,9 +198,9 @@ $C^\ast$ is the classical SVM with the best inner-CV score. $Q^\ast$ is the quan
 | `dc273udhdvas73bload0` | 07 | 0, 6, 2 | four-level comparison on real labels | 197 s |
 | `dc3bqo5hdvas73bniep0` | 10 | 0, 6, 1 | advantage test on engineered labels | 197 s |
 
-**Week 4: feature maps, topology and layers** (`src/design.py`). Each circuit is a gate list. *Ours*: $[R_y(\alpha x_i)$, CNOT on every coupled pair$] \times L$. *Product*: $R_y$ only. *ZZ*: gate for gate Qiskit's `zz_feature_map` ($H$, $P(2x_i)$, and $P(2(\pi-x_i)(\pi-x_j))$ between two CNOTs). *Designed*: $R_y(\alpha x_i)$ then $R_{ZZ}(x_ix_j)$ on every coupled pair. Topologies: none, linear chain, ring, all-to-all. Layers $L=1..6$. Simulated exactly (no shots) with our own batched simulator, checked against Qiskit and Qiskit Aer to about $10^{-16}$. Same splits, label sets, $C^\ast$ and 28-setting budgets as before.
+**Week 4: feature maps, topology and layers** (`src/design.py`). Each circuit is a gate list. With angles $a_i = \alpha x_i$: *Ours*: [$R_y(a_i)$, CNOT on every coupled pair] $\times L$. *Product*: $R_y(a_i)$ only. *ZZ*: gate for gate Qiskit's `zz_feature_map` with linear entanglement ($H$, $P(2a_i)$, and $P(2(\pi-a_i)(\pi-a_j))$ between two CNOTs). *Designed*: $R_y(a_i)$ then $R_{ZZ}(a_i a_j)$ on every coupled pair. Topologies: none, linear chain, ring, all-to-all. Layers $L=1..6$. Simulated exactly (no shots) with our own batched simulator, checked against Qiskit and Qiskit Aer to about $10^{-16}$. Same splits, label sets, $C^\ast$ and 28-setting budgets as before.
 
-**Our own kernel: pair-projected.** The projected kernel only compares one-qubit states. Ours also compares the two-qubit reduced states of neighbouring qubits, $\rho_{i,i+1} = \tfrac14\sum_{P,Q\in\{I,X,Y,Z\}}\langle P_iQ_{i+1}\rangle\, P\otimes Q$: $k(x,x') = \exp\big(-\gamma\sum_i\|\rho_{i,i+1}(x)-\rho_{i,i+1}(x')\|_F^2\big)$, $\gamma$ by the same median rule. On hardware it would need 9 measurement settings per image instead of 3.
+**Our own kernel: pair-projected.** The projected kernel only compares one-qubit states. Ours also compares the two-qubit reduced states of neighbouring qubits, $\rho_{i,i+1} = \tfrac14\sum_{P,Q\in\{I,X,Y,Z\}}\langle P_iQ_{i+1}\rangle P\otimes Q$: $k(x,x') = \exp\big(-\gamma\sum_i\|\rho_{i,i+1}(x)-\rho_{i,i+1}(x')\|_F^2\big)$, $\gamma$ by the same median rule. On hardware it would need 9 measurement settings per image instead of 3.
 
 **Week 4: noise channels.** After every gate, on each qubit the gate touched: depolarising $\rho\mapsto(1-p)\rho+pI/2$, bit flip $\rho\mapsto(1-p)\rho+pX\rho X$, or phase flip $\rho\mapsto(1-p)\rho+pZ\rho Z$, for $p \in \{0, 0.005, 0.01, 0.02, 0.05, 0.1\}$. Under noise the fidelity kernel is $\mathrm{Tr}[\rho(x)\rho(x')]$. Every noise level is re-tuned.
 
