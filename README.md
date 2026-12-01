@@ -3,7 +3,7 @@
 **AI 631 Quantum Machine Learning, LUMS, Fall 2026, Project #6 (Group 6)**
 Farrukh Shahzad (25280034) · Shams ul Arifeen (25280080) · Haider Nadeem (25280003)
 
-We test the main idea of Huang et al., *"Power of data in quantum machine learning"* (Nature Communications 12, 2631, 2021), at small scale: the **geometric difference** $g$ between a classical and a quantum kernel says whether a quantum advantage is *possible* on a dataset. We compare a **fidelity** quantum kernel and a **projected** quantum kernel against tuned classical models on Fashion-MNIST (T-shirt/top vs. Shirt), at 2, 4, 6 and 8 qubits, over 5 random splits, in perfect simulation, under a realistic device noise model, and on the real IBM quantum computer `ibm_kingston`.
+We test the main idea of Huang et al., *"Power of data in quantum machine learning"* (Nature Communications 12, 2631, 2021), at small scale: the **geometric difference** $g$ between a classical and a quantum kernel says whether a quantum advantage is *possible* on a dataset. We compare a **fidelity** quantum kernel and a **projected** quantum kernel against tuned classical models on Fashion-MNIST (T-shirt/top vs. Shirt), at 2, 4, 6 and 8 qubits, over 5 random splits, in perfect simulation, under a realistic device noise model, and on the real IBM quantum computer `ibm_kingston`. In week 4 we vary the circuit itself (four feature maps including the ZZ map, four entanglement topologies, 1-6 layers), add three standard noise channels (depolarising, bit flip, phase flip), and test a kernel we constructed ourselves, the **pair-projected kernel**.
 
 Every number in our reports comes from a file in `results/` written by one of the notebooks below.
 
@@ -24,7 +24,7 @@ Test accuracy, mean over 5 seeds (80 training and 40 test images per seed). $C^\
 
 $g \approx 3$ everywhere: the quantum kernels are geometrically different from the classical ones, so an advantage is *possible*, but the real labels do not use that difference. Across every group of settings we ran (real labels, engineered labels, noise model), $g$ and $\Delta A$ are essentially uncorrelated: $r$ between −0.04 and +0.21 (notebook 08).
 
-**2. Engineered labels (Huang et al.'s construction): the projected kernel wins at 6 qubits only.**
+**2. Engineered labels (Huang et al.'s construction): the projected kernel wins at 6 qubits only.** $\Delta A$ of the best quantum model $Q^\ast$ vs. $C^\ast$; $Q^\ast$ is the projected kernel in 58 of 60 runs.
 
 | $\lambda$ | $\Delta A$ at n = 2 | n = 4 | **n = 6** | n = 8 |
 |---|---|---|---|---|
@@ -46,13 +46,42 @@ $g \approx 3$ everywhere: the quantum kernels are geometrically different from t
 
 On the noise model, the advantage holds. On the real device it **shrinks but stays positive for 2 of 3 label sets**. The noise model did not predict this drop. Readout mitigation does not fix it, because the real readout errors are already ≤ 2%. This rests on one hardware seed and 40 test images (one image = 2.5 points), so it is a signal, not a proven effect.
 
+**5. Week 4: changing the circuit does not create an advantage on the real labels** (notebooks 12-14, exact simulation, mean over 5 seeds).
+
+*Feature maps* ($n=6$, $L=2$, real labels; best classical $C^\ast$ = 0.825):
+
+| feature map | fidelity | projected | pair-projected (ours) | mean fidelity between two images |
+|---|---|---|---|---|
+| ours: $R_y$ + CNOT chain | 0.810 | 0.800 | 0.770 | 0.373 |
+| product: $R_y$ only (no entanglement) | 0.825 | 0.825 | 0.830 | 0.192 |
+| ZZ map (Havlicek et al.) | 0.725 | 0.565 | 0.595 | 0.021 |
+| designed by us: $R_y$ + $R_{ZZ}(x_ix_j)$ | 0.830 | 0.840 | 0.800 | 0.201 |
+
+The ZZ map is the worst because its kernel *concentrates*: two different images have almost zero overlap, so the kernel matrix is close to the identity and nothing generalises. The unentangled map is as good as the entangled ones on this task.
+
+*Layers* ($n=6$, real labels, our map): projected kernel 0.755 / 0.800 / 0.675 / 0.710 at $L$ = 1 / 2 / 4 / 6, while the mean fidelity between two images falls 0.592 / 0.373 / 0.190 / 0.127. More layers give more expressivity, but here it shows up as concentration, not accuracy.
+
+*Topology* ($n=6$, our map): the ring gives the projected kernel its largest $g$ (4.33) and its lowest accuracy (0.740). A larger $g$ is not a better kernel.
+
+*Noise channels* ($n=6$, our map, engineered labels $\lambda=0.01$, $\Delta A$ of the projected / pair-projected kernel):
+
+| error probability $p$ per gate | 0 | 0.02 | 0.1 |
+|---|---|---|---|
+| depolarising | +0.105 ✓ / +0.050 | +0.085 ✓ / +0.050 ✓ | +0.060 ✓ / +0.030 |
+| bit flip | +0.105 ✓ / +0.050 | +0.060 / +0.040 | −0.045 / +0.020 |
+| phase flip | +0.105 ✓ / +0.050 | +0.110 ✓ / +0.045 | +0.075 / +0.100 ✓ |
+
+Bit flips remove the advantage, depolarising noise much less (its uniform shrink is largely cancelled by the median rule for $\gamma$), phase flips hardly matter. Our pair-projected kernel is not more accurate than the projected kernel, but it is the most stable under noise.
+
+*Does $g$ predict the gap?* Across all 1,380 distinct week-4 runs, the correlation of $g$ with $\Delta A$ is between +0.11 and +0.26 for every kernel (notebook 14). On the real labels, only one of all week-4 settings meets the improvement rule, by less than one test image (designed map, fidelity kernel, $n=2$: $+0.015 \pm 0.012$).
+
 ---
 
 ## Repository layout
 
 ```
 ├── src/                  shared code, imported by every notebook
-├── notebooks/            01-11, run in order (see below)
+├── notebooks/            01-14, run in order (see below)
 ├── results/
 │   ├── splits/           saved train/test indices for every seed (identical for everyone)
 │   ├── tables/           one JSON per notebook, seed and qubit count
@@ -109,6 +138,9 @@ Open the notebooks from the `notebooks/` folder and run them **in order** with *
 | 09 | `09_circuit_diagrams` | Haider | Circuit diagrams of the encoding and both kernels, and the transpiled hardware circuit; cost table | `circuit_encoding.png`, `circuit_fidelity.png`, `circuit_projected.png`, `circuit_projected_transpiled_kingston.png` | under 1 min |
 | 10 | `10_hardware_advantage` | Farrukh | Real `ibm_kingston` for the advantage test ($\alpha=1$), with noise-model dry run and quota guard | `hardware/hw_counts_a1_*`, `hardware/dryrun_counts_a1_*`, `features/pauli_hardware_a1_*` | under 1 min (loads saved counts) |
 | 11 | `11_advantage_under_noise` | Shams | Engineered labels at $n=6$: ideal vs. noise model vs. real hardware, with and without readout mitigation | `tables/advantage_noise_*`, `advantage_under_noise.png` | about 1 min |
+| 12 | `12_circuit_design` | Haider | Week 4: four feature maps (ours, product, ZZ, designed), our pair-projected kernel, entanglement topology (none, linear, ring, all-to-all), layers $L=1..6$, kernel concentration; all 4 label sets | `tables/design_maps_*`, `design_topology_*`, `design_layers_*`, `design_*.png` | about 15 min |
+| 13 | `13_noise_channels` | Shams | Week 4: depolarising, bit-flip and phase-flip noise after every gate ($p$ = 0 to 0.1), all three kernels, $n=6$, density-matrix simulation checked against Qiskit Aer | `tables/noise_channels_seedall_q6.json`, `noise_channels_q6.png` | about 17 min |
+| 14 | `14_week4_figures` | Farrukh | Week 4 summary figures and key numbers (reads the saved results of 12 and 13 only) | `w4_feature_maps.png`, `w4_topology.png`, `w4_layers.png`, `w4_noise_channels.png`, `w4_g_vs_deltaA.png` | under 1 min |
 
 `NB11_capstone_starter.ipynb` is the course's starter notebook (Module 8), kept for reference. Our evaluation protocol follows it.
 
@@ -127,7 +159,8 @@ Open the notebooks from the `notebooks/` folder and run them **in order** with *
 | `noise.py` | Shams | `FakeKingston` noise model, noisy Pauli features, noisy fidelity kernel, transpiled circuit sizes | 06, 09 |
 | `baselines.py` | Haider | classical tuning grids and models, $C^\ast$, classical kernel matrices, label-shuffle check | 01, 04, 05, 06, 07, 11, and `engineered` |
 | `geometry.py` | Haider | trace normalisation, $g_{\text{gen}}$ and $g_{\text{tra}}$, Huang's λ rule, sensitivity, top direction | 04, 05, 06, 07, 11, and `engineered` |
-| `engineered.py` | Haider | fixed label generator (ideal projected kernel vs. sum of all 9 classical kernels) and engineered labels | 05, 11 |
+| `engineered.py` | Haider | fixed label generator (ideal projected kernel vs. sum of all 9 classical kernels) and engineered labels | 05, 11, 12, 13 |
+| `design.py` | Farrukh | week 4: feature maps as gate lists (with `to_qiskit` for drawings), a batched numpy statevector and density-matrix simulator, the three noise channels, Pauli features and two-qubit correlators, fidelity, projected and pair-projected kernels, matched 28-setting tuning, one experiment per circuit and seed (`run_circuit`) | 12, 13, 14 |
 
 ---
 
@@ -165,6 +198,12 @@ $C^\ast$ is the classical SVM with the best inner-CV score. $Q^\ast$ is the quan
 | `dc273udhdvas73bload0` | 07 | 0, 6, 2 | four-level comparison on real labels | 197 s |
 | `dc3bqo5hdvas73bniep0` | 10 | 0, 6, 1 | advantage test on engineered labels | 197 s |
 
+**Week 4: feature maps, topology and layers** (`src/design.py`). Each circuit is a gate list. *Ours*: $[R_y(\alpha x_i)$, CNOT on every coupled pair$] \times L$. *Product*: $R_y$ only. *ZZ*: gate for gate Qiskit's `zz_feature_map` ($H$, $P(2x_i)$, and $P(2(\pi-x_i)(\pi-x_j))$ between two CNOTs). *Designed*: $R_y(\alpha x_i)$ then $R_{ZZ}(x_ix_j)$ on every coupled pair. Topologies: none, linear chain, ring, all-to-all. Layers $L=1..6$. Simulated exactly (no shots) with our own batched simulator, checked against Qiskit and Qiskit Aer to about $10^{-16}$. Same splits, label sets, $C^\ast$ and 28-setting budgets as before.
+
+**Our own kernel: pair-projected.** The projected kernel only compares one-qubit states. Ours also compares the two-qubit reduced states of neighbouring qubits, $\rho_{i,i+1} = \tfrac14\sum_{P,Q\in\{I,X,Y,Z\}}\langle P_iQ_{i+1}\rangle\, P\otimes Q$: $k(x,x') = \exp\big(-\gamma\sum_i\|\rho_{i,i+1}(x)-\rho_{i,i+1}(x')\|_F^2\big)$, $\gamma$ by the same median rule. On hardware it would need 9 measurement settings per image instead of 3.
+
+**Week 4: noise channels.** After every gate, on each qubit the gate touched: depolarising $\rho\mapsto(1-p)\rho+pI/2$, bit flip $\rho\mapsto(1-p)\rho+pX\rho X$, or phase flip $\rho\mapsto(1-p)\rho+pZ\rho Z$, for $p \in \{0, 0.005, 0.01, 0.02, 0.05, 0.1\}$. Under noise the fidelity kernel is $\mathrm{Tr}[\rho(x)\rho(x')]$. Every noise level is re-tuned.
+
 **Readout mitigation.** Readout errors turn a true expectation value into $\langle P\rangle_{\text{meas}} = (1-p_{10}-p_{01})\langle P\rangle + (p_{01}-p_{10})$. We invert this per qubit, using that run's own calibration circuits (`hardware.mitigate_readout`).
 
 ---
@@ -177,10 +216,21 @@ $C^\ast$ is the classical SVM with the best inner-CV score. $Q^\ast$ is the quan
 - **Fidelity kernel and PSD.** The diagonal is set to 1 rather than measured. Sampled and noisy fidelity kernels can have small negative eigenvalues; we report them and apply no repair.
 - **Not re-tuned under noise.** Notebook 06 keeps the ideal settings under noise. Notebook 11 re-tunes $\gamma$ and $C$ on each level's own features, with $\alpha$ fixed at 1, the value tuning chose in all 15 engineered runs at $n = 6$.
 - **Limited hardware.** The IBM Open Plan allows 600 s per 28 days. That allowed only the projected kernel (3 circuits per image, versus one per pair for fidelity) and one seed per experiment.
+- **Week 4 is simulation only.** Exact (no shots, no hardware); the noise-channel study uses our map at $n=6$ only, and its noisy fidelity kernel is the overlap of noisy encoded states, not a noisy overlap circuit. The engineered labels come from our map's projected kernel, which favours that map.
 - **Snapshot noise model.** The noise model is a fixed calibration snapshot. Its qubit 1 has a 17% readout error; the real device showed ≤ 2% on our runs.
 
 ---
 
-## Reference
+## References
 
 H.-Y. Huang, M. Broughton, M. Mohseni, R. Babbush, S. Boixo, H. Neven and J. R. McClean, "Power of data in quantum machine learning," *Nature Communications* **12**, 2631 (2021).
+
+V. Havlicek et al., "Supervised learning with quantum-enhanced feature spaces," *Nature* **567**, 209-212 (2019). (ZZ feature map)
+
+S. Thanasilp, S. Wang, M. Cerezo and Z. Holmes, "Exponential concentration in quantum kernel methods," *Nature Communications* **15**, 5200 (2024). (kernel concentration)
+
+M. Schuld, R. Sweke and J. J. Meyer, "The effect of data encoding on the expressive power of variational quantum machine learning models," *Physical Review A* **103**, 032430 (2021). (layers and expressivity)
+
+M. A. Nielsen and I. L. Chuang, *Quantum Computation and Quantum Information*, Cambridge University Press (2010). (noise channels)
+
+The full reference list is in the final report in `report/`.
